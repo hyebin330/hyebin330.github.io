@@ -547,7 +547,7 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px}
     try{
       var response=await fetch(endpoint,{headers:{Accept:'application/json'}});
       if(!response.ok)throw new Error('load');
-      var data=await response.json();renderEntries(Array.isArray(data.entries)?data.entries:[],newEntryId);
+      var data=await response.json();var entries=Array.isArray(data.entries)?data.entries:[];if(newEntryId&&newEntryId.id&&!entries.some(function(entry){return entry.id===newEntryId.id}))entries.unshift(newEntryId);renderEntries(entries,newEntryId&&newEntryId.id?newEntryId.id:newEntryId);
     }catch(error){
       list.replaceChildren();var item=document.createElement('li');item.className='guestbook-empty';item.textContent='방명록을 불러오지 못했습니다. 잠시 후 다시 방문해 주세요.';list.appendChild(item);
     }
@@ -560,7 +560,7 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px}
       var data=await response.json().catch(function(){return {}});
       if(response.status===429)throw new Error('tooMany');
       if(!response.ok)throw new Error(data.error||'save');
-      form.reset();updateCount();setStatus('방명록을 남겼습니다.');await loadEntries(data.entry&&data.entry.id);
+      form.reset();updateCount();setStatus('방명록을 남겼습니다.');await loadEntries(data.entry||null);
     }catch(error){
       setStatus(error.message==='tooMany'?'잠시 후 다시 시도해 주세요.':'저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
     }finally{submit.disabled=false}
