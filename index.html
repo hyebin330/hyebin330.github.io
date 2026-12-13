@@ -182,11 +182,14 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px}
 .guestbook-honeypot{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
 .guestbook-list{display:grid;gap:14px;list-style:none;padding:0;margin-top:28px}
 .guestbook-list li{padding:18px 20px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.guestbook-list li.is-new{border:2px solid var(--amber);background:#fff9e8;box-shadow:0 0 0 3px #ffc85744;animation:guestbook-highlight 1s ease-in-out 3}
+.guestbook-new-badge{display:inline-block;margin-left:8px;padding:2px 9px;border-radius:999px;background:var(--amber);color:var(--ink);font-size:.75rem;font-weight:800;vertical-align:middle}
 .guestbook-entry-head{display:flex;justify-content:space-between;gap:16px;align-items:baseline}
 .guestbook-entry-head time{color:#12163A88;font-size:.84rem;white-space:nowrap}
 .guestbook-entry-message{margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere}
 .guestbook-empty{padding:24px 0;color:#12163A99;text-align:center}
 @media(max-width:600px){.guestbook-box{padding:18px 14px}.guestbook-entry-head{align-items:flex-start;flex-direction:column;gap:2px}}
+@keyframes guestbook-highlight{0%,100%{box-shadow:0 0 0 0 #ffc85700}50%{box-shadow:0 0 0 5px #ffc85777}}
 
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
@@ -519,7 +522,7 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px}
 
   function setStatus(message){status.textContent=message}
   function updateCount(){count.textContent=Array.from(messageField.value).length+' / 500'}
-  function renderEntries(entries){
+  function renderEntries(entries,newEntryId){
     list.replaceChildren();
     if(!entries.length){var empty=document.createElement('li');empty.className='guestbook-empty';empty.textContent='첫 방명록을 남겨 주세요.';list.appendChild(empty);return}
     entries.forEach(function(entry){
@@ -532,14 +535,19 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px}
       time.dateTime=Number.isNaN(date.getTime())?'':date.toISOString();
       time.textContent=Number.isNaN(date.getTime())?'':date.toLocaleString('ko-KR',{dateStyle:'medium',timeStyle:'short'});
       var message=document.createElement('p');message.className='guestbook-entry-message';message.textContent=entry.message;
-      head.append(author,time);article.append(head,message);item.appendChild(article);list.appendChild(item);
+      if(entry.id&&entry.id===newEntryId){
+        item.classList.add('is-new');
+        var badge=document.createElement('span');badge.className='guestbook-new-badge';badge.textContent='방금 등록';
+        head.append(author,badge,time);window.setTimeout(function(){item.classList.remove('is-new');badge.remove()},5000);
+      }else head.append(author,time);
+      article.append(head,message);item.appendChild(article);list.appendChild(item);
     });
   }
-  async function loadEntries(){
+  async function loadEntries(newEntryId){
     try{
       var response=await fetch(endpoint,{headers:{Accept:'application/json'}});
       if(!response.ok)throw new Error('load');
-      var data=await response.json();renderEntries(Array.isArray(data.entries)?data.entries:[]);
+      var data=await response.json();renderEntries(Array.isArray(data.entries)?data.entries:[],newEntryId);
     }catch(error){
       list.replaceChildren();var item=document.createElement('li');item.className='guestbook-empty';item.textContent='방명록을 불러오지 못했습니다. 잠시 후 다시 방문해 주세요.';list.appendChild(item);
     }
@@ -552,7 +560,7 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px}
       var data=await response.json().catch(function(){return {}});
       if(response.status===429)throw new Error('tooMany');
       if(!response.ok)throw new Error(data.error||'save');
-      form.reset();updateCount();setStatus('방명록을 남겼습니다.');await loadEntries();
+      form.reset();updateCount();setStatus('방명록을 남겼습니다.');await loadEntries(data.entry&&data.entry.id);
     }catch(error){
       setStatus(error.message==='tooMany'?'잠시 후 다시 시도해 주세요.':'저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
     }finally{submit.disabled=false}
